@@ -740,6 +740,10 @@ reenvía su cola con `OBSERVABILITY_INGEST_URL` y `OBSERVABILITY_INGEST_TOKEN`
 definidos en el entorno del operador. Un lote rechazado definitivamente queda
 en `rejected-ingest.jsonl` para revisar el contrato sin detener los demás.
 
+Con `--local-only`, el monitor ejecuta los sondeos y guarda los resultados
+en el directorio indicado por `--out`. Este modo omite la ingesta y deja
+intacta la cola de resultados pendientes.
+
 ```powershell
 node scripts/quality/external-monitor.mjs --replay-only --out <directorio-con-pending-ingest.jsonl> --env production
 node scripts/quality/ingest-test-run.mjs <directorio-de-corrida-CI>

@@ -1183,7 +1183,7 @@ function buildPayload({
 }
 
 function storePayload({ payload, queueFile, outDir, api, web }) {
-  appendJsonl(queueFile, payload);
+  if (queueFile) appendJsonl(queueFile, payload);
   appendJsonl(
     path.join(
       outDir,
@@ -1226,6 +1226,7 @@ export async function runExternalMonitor({
   respectSchedule = false,
   force = false,
   replayOnly = false,
+  localOnly = false,
   proIdentifier = '',
   proPassword = '',
   clientIdentifier = '',
@@ -1245,24 +1246,27 @@ export async function runExternalMonitor({
   const web = validateUrl(webUrl, 'SYNTHETIC_WEB_URL', '/');
   const allowedOrigin =
     validateUrl(origin, 'SYNTHETIC_ORIGIN', '/')?.origin ?? web?.origin;
-  const ingestUrl =
-    validateUrl(configuredIngestUrl, 'OBSERVABILITY_INGEST_URL', INGEST_PATH) ??
-    (api ? new URL(INGEST_PATH, api) : null);
-  const queueFile = path.join(outDir, 'pending-ingest.jsonl');
+  const ingestUrl = localOnly
+    ? null
+    : (validateUrl(configuredIngestUrl, 'OBSERVABILITY_INGEST_URL', INGEST_PATH) ??
+      (api ? new URL(INGEST_PATH, api) : null));
+  const queueFile = localOnly ? null : path.join(outDir, 'pending-ingest.jsonl');
   const sync = () =>
-    syncPending({
-      queueFile,
-      ingestUrl,
-      ingestToken,
-      timeoutMs,
-      fetchImpl,
-      outDir,
-      environment,
-    });
+    queueFile
+      ? syncPending({
+          queueFile,
+          ingestUrl,
+          ingestToken,
+          timeoutMs,
+          fetchImpl,
+          outDir,
+          environment,
+        })
+      : { synced: 0, rejected: 0, pendingSync: 0 };
   if (replayOnly) return sync();
 
   const requestMarker =
-    ingestToken && ingestUrl?.origin === api?.origin
+    ingestToken && ingestUrl && ingestUrl.origin === api?.origin
       ? { 'X-Observability-Token': ingestToken }
       : {};
   const apiCall = (route, { method = 'GET', headers = {}, body } = {}) =>
@@ -1328,7 +1332,7 @@ export async function runExternalMonitor({
         reason: schedule.reason,
         synced: 0,
         rejected: 0,
-        pendingSync: readPendingQueue(queueFile).length,
+        pendingSync: queueFile ? readPendingQueue(queueFile).length : 0,
       };
     }
   }
@@ -1412,7 +1416,7 @@ export async function runExternalMonitor({
 
 async function main() {
   const options = parseCliArgs(process.argv.slice(2), {
-    flags: ['respect-schedule', 'force', 'replay-only'],
+    flags: ['respect-schedule', 'force', 'replay-only', 'local-only'],
   });
   const result = await runExternalMonitor({
     apiUrl: options['api-url'] ?? process.env.SYNTHETIC_API_URL ?? '',
@@ -1430,6 +1434,7 @@ async function main() {
     respectSchedule: Boolean(options['respect-schedule']),
     force: Boolean(options.force),
     replayOnly: Boolean(options['replay-only']),
+    localOnly: Boolean(options['local-only']),
     proIdentifier: process.env.SYNTHETIC_PRO_IDENTIFIER ?? '',
     proPassword: process.env.SYNTHETIC_PRO_PASSWORD ?? '',
     clientIdentifier: process.env.SYNTHETIC_CLIENT_IDENTIFIER ?? '',

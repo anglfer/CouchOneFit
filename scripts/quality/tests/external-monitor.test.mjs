@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { runExternalMonitor } from '../external-monitor.mjs';
 
 let server;
@@ -457,6 +460,52 @@ function fixture(t) {
     ingestUrl: `${baseUrl}/api/observability/ingest`,
   };
 }
+
+test('the --local-only CLI writes evidence without queuing or sending it', async (t) => {
+  const { apiUrl, webUrl, outDir, ingestUrl, ingestToken } = fixture(t);
+  const requestStart = calls.length;
+  const script = fileURLToPath(
+    new URL('../external-monitor.mjs', import.meta.url),
+  );
+  await promisify(execFile)(
+    process.execPath,
+    [
+      script,
+      '--api-url',
+      apiUrl,
+      '--web-url',
+      webUrl,
+      '--env',
+      'production',
+      '--local-only',
+      '--out',
+      outDir,
+    ],
+    {
+      env: {
+        ...process.env,
+        OBSERVABILITY_INGEST_URL: ingestUrl,
+        OBSERVABILITY_INGEST_TOKEN: ingestToken,
+        SYNTHETIC_PRO_IDENTIFIER: '',
+        SYNTHETIC_CLIENT_IDENTIFIER: '',
+        SYNTHETIC_ORIGIN: webUrl,
+      },
+    },
+  );
+
+  const latest = JSON.parse(
+    fs.readFileSync(path.join(outDir, 'latest-run.json'), 'utf8'),
+  );
+  assert.equal(latest.run.failedChecks, 0);
+  assert.ok(latest.run.passedChecks > 0);
+  assert.ok(fs.readdirSync(outDir).some((file) => /^monitor-.*\.jsonl$/.test(file)));
+  assert.equal(fs.existsSync(path.join(outDir, 'pending-ingest.jsonl')), false);
+  assert.ok(
+    calls.slice(requestStart).every(
+      ({ url, monitor }) => !url.startsWith('/api/observability/') && !monitor,
+    ),
+  );
+});
 
 test('functional probes verify response contracts and never persist identities or credentials', async (t) => {
   const options = {
