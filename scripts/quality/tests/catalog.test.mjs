@@ -16,6 +16,7 @@ const TEST_FILES = {
   api: { dir: 'apps/api/tests', pattern: /\.test\.ts$/ },
   web: { dir: 'apps/web/tests', pattern: /\.test\.mjs$/ },
   mobile: { dir: 'apps/mobile/test', pattern: /_test\.dart$/ },
+  e2e: { dir: 'apps/web/e2e', pattern: /\.test\.mjs$/ },
 };
 
 test('every catalog key points to an existing test file', () => {

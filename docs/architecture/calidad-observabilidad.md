@@ -611,11 +611,20 @@ acceso a nada más. No hay secretos en los *workflows*.
   «sin datos suficientes» hasta tener logs de tráfico real.
 - **Logs de producción.** Render guarda stdout, pero no hay exportación
   automática de ese flujo a JSONL para `sli-report.mjs`.
-- **E2E con navegador y dispositivo.** No hay Playwright (no se añadieron
-  dependencias). Las pruebas `integration_test` de Flutter
+- **E2E con navegador (desde el 26-nov-2026).** La suite `e2e`
+  (`apps/web/e2e/web-journeys.test.mjs`, `playwright-core` con el Edge o Chrome
+  instalado) recorre el sitio público, la redirección sin sesión, el rechazo de
+  un usuario inexistente y el ciclo login → cartera → expediente → cierre de
+  sesión del profesional. Va fuera de la lista por defecto y del CI
+  (`--suites e2e`). En local crea una cuenta `qa.e2e.*` en la BD de pruebas y
+  levanta API y Web en puertos libres. Con `E2E_WEB_URL`, más
+  `E2E_PRO_IDENTIFIER` y `E2E_PRO_PASSWORD`, prueba esa Web solo leyendo.
+  `E2E_HEADED=1` muestra el navegador. Corrida `20261126T210328Z-c4b923`
+  (T): 8/8, con capturas por paso. El modo remoto no se ha ejecutado.
+- **E2E en dispositivo.** Las pruebas `integration_test` de Flutter
   (`account_lifecycle_test`, `client_login_profile_test`) necesitan un
   dispositivo o emulador y API con *fixtures*: no se integraron en el runner ni
-  en CI. Los flujos E2E automáticos de este documento son a nivel de API.
+  en CI.
 - **Telemetría de clientes.** La PWA comunica a la API eventos técnicos de
   sincronización cuando recupera conectividad y dispone de sesión. Flutter
   aporta correlación a sus peticiones HTTP.
@@ -1124,3 +1133,45 @@ confirmarlas en la página de cada proveedor antes de contratar.
   con su enlace a la página de estado.
 - El catálogo dinámico de §17.3 conserva sus objetivos internos (p. ej. 99 %);
   el SLA se evalúa solo en la pestaña SLA v3.0.
+
+---
+
+## 19. Corte del 27-nov-2026 para la revisión del 3er parcial
+
+**T, producción** (consultas de solo lectura en Supabase; periodo 25-nov 19:52
+a 28-nov 02:49 UTC):
+
+- **Logs operativos:** 6 016 eventos. Incluyen 5 198 `http.request` (1 916
+  sintéticas y 3 183 reales sin rutas de salud), 166 `auth.login_succeeded`, 162
+  `auth.logout`, 180 `auth.refresh_succeeded`, 236 `auth.denied`, 73
+  `server.started` y 1 `system.recovery`.
+- **Monitor:** 177 turnos, de los que se ejecutaron 72 (todos aprobados). Los
+  105 restantes los omitió el programador de GitHub antes del cron externo.
+  Desde el 26-nov 17:45 UTC hubo 66 de 66 corridas y 1 528 comprobaciones
+  aprobadas, sin fallidas ni no ejecutadas.
+- **SLI de disponibilidad y latencia externa:**
+  - Disponibilidad: 100 % (294 de 294).
+  - Latencia externa P95: 17 797 ms con arranques en frío y 715 ms sin ellos
+    (251 sondeos).
+  - Arranque en frío: mediana 17,7 s y máximo 22,5 s (43 sondeos).
+- **SLI de errores y latencia del servidor:**
+  - Errores 5xx reales: 2,92 % (93 de 3 183), todos 503 de `monitor-config`
+    entre el 25-nov 19:54 y las 21:10 UTC. Después, 0 de 2 997.
+  - P95 del servidor con `uptimeS ≥ 60`: 1 351 ms global.
+  - Por módulo: cartera 3 089, observabilidad 2 693, entrenamiento 1 330,
+    seguimiento 1 217, cliente 1 054, nutrición 921, auth 750, profesional 646,
+    admin 537 y planes 417 ms. Evaluaciones tiene solo 5 muestras.
+- **Incidentes:** 7. Siguen abiertos 3 por SLO de latencia (P95 y P99 del
+  servidor y P95 externa) y se resolvieron 4, con la recuperación registrada.
+
+**T, local.** La corrida `20261128T024910Z-9a259e` de las seis suites (691
+casos) tuvo una prueba fallida. `follow-up-page.test.mjs` fijaba
+`lastSession: '2026-11-19'`, mientras que `attention()` de `ProfessionalHome`
+compara con la fecha real. Desde el 27-nov la sesión tiene 8 días, así que el
+cliente aparece primero en «Necesita atención» y la aserción de orden falla. No
+es un defecto del producto: la prueba usa ahora fechas relativas a hoy. La
+corrida de confirmación `20261128T025922Z-6f8f26` dio 691 casos: 689 aprobados, 0 fallidos y 2 omitidos por diseño (C-02 con 20 s por escenario).
+
+Con estos datos se regeneró el reporte impreso
+([`reporte-tercer-parcial.pdf`](evidencia-calidad/reporte-tercer-parcial.pdf))
+y se actualizó el [guion de la revisión](evidencia-calidad/guion-revision.md).

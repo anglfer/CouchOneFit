@@ -21,6 +21,11 @@
       "module": "Sin clasificar",
       "type": "funcional",
       "requirements": []
+    },
+    "e2e": {
+      "module": "Sin clasificar",
+      "type": "e2e",
+      "requirements": []
     }
   },
   "rulesNote": "Las reglas se evalúan en orden (gana la primera coincidencia sobre el nombre completo) y no modifican pruebas e2e.",
@@ -274,6 +279,14 @@
         "module": "Entrenamiento (prescripción y sesiones)",
         "type": "integración",
         "requirements": ["HU-028", "HU-029", "HU-030", "HU-031"]
+      }
+    },
+    "e2e": {
+      "e2e/web-journeys.test.mjs": {
+        "module": "Recorridos de navegador (sitio público y panel profesional)",
+        "type": "e2e",
+        "requirements": ["HU-002", "HU-015", "HU-016"],
+        "notes": "E2E con navegador real (Playwright + Edge/Chrome)"
       }
     },
     "web": {

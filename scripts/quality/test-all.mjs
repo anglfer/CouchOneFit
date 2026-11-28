@@ -1,7 +1,10 @@
 // Comando central de pruebas: ejecuta las suites, registra cada resultado en
 // JSONL y genera resúmenes. Uso:
-//   node scripts/quality/test-all.mjs [--suites quality,api,web,mobile,load]
+//   node scripts/quality/test-all.mjs [--suites quality,api,web,mobile,load,e2e]
 //     [--out test-results]
+// La suite e2e (navegador real) no está en la lista por defecto: se pide con
+// --suites e2e. Con E2E_WEB_URL prueba esa Web (solo lectura, credenciales en
+// E2E_PRO_IDENTIFIER/E2E_PRO_PASSWORD); sin ella levanta API y Web locales.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,6 +22,7 @@ import {
   truncate,
 } from './lib/common.mjs';
 import { FlutterMachineParser } from './lib/flutter-machine.mjs';
+import { runE2eSuite } from './lib/e2e-suite.mjs';
 import { runLoadSuite } from './lib/load-suite.mjs';
 import { runLogged } from './lib/process.mjs';
 import {
@@ -38,12 +42,15 @@ import {
 } from './sli-report.mjs';
 
 const ALL_SUITES = ['quality', 'api', 'web', 'mobile', 'load'];
+// e2e solo se ejecuta si se pide de forma explícita (CI usa ALL_SUITES).
+const KNOWN_SUITES = [...ALL_SUITES, 'e2e'];
 const TIMEOUT_MS = {
   api: 20 * 60000,
   mobile: 15 * 60000,
   quality: 10 * 60000,
   web: 10 * 60000,
   load: 10 * 60000,
+  e2e: 10 * 60000,
 };
 const REPORTER_URL = pathToFileURL(
   path.join(REPO_ROOT, 'scripts', 'quality', 'node-test-reporter.mjs')
@@ -169,7 +176,7 @@ export function summarize(records, { suiteMeta = {}, catalog }) {
         .filter(
           (record) =>
             record.file &&
-            ['quality', 'api', 'web', 'mobile'].includes(record.suite) &&
+            ['quality', 'api', 'web', 'mobile', 'e2e'].includes(record.suite) &&
             !isTraced(catalog, record.suite, record.file)
         )
         .map((record) => record.file)
@@ -237,7 +244,7 @@ export async function main(argv = process.argv.slice(2)) {
     .split(',')
     .map((name) => name.trim())
     .filter(Boolean);
-  const unknown = suites.filter((name) => !ALL_SUITES.includes(name));
+  const unknown = suites.filter((name) => !KNOWN_SUITES.includes(name));
   if (unknown.length) {
     console.error(`Suites desconocidas: ${unknown.join(', ')}`);
     return 2;
@@ -418,6 +425,24 @@ export async function main(argv = process.argv.slice(2)) {
             listTestFiles(webDir, 'tests', '.test.mjs')
           );
         }
+      } else if (suite === 'e2e') {
+        await runE2eSuite({
+          repoRoot: REPO_ROOT,
+          runDir,
+          databaseUrl,
+          databaseBlockReason,
+          runNodeSuite,
+          block,
+          listTestFiles,
+          fail: (name, message) =>
+            writeRecord('e2e', {
+              name,
+              status: 'fallida',
+              expected: 'El entorno del e2e queda listo',
+              actual: message,
+              errorMessage: message,
+            }),
+        });
       } else if (suite === 'mobile') {
         const mobileDir = path.join(REPO_ROOT, 'apps', 'mobile');
         let reason = null;

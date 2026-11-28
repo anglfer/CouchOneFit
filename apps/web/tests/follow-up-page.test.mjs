@@ -368,6 +368,9 @@ test('compartir medidas envía revisión y maneja conflicto 409 con recarga sinc
 });
 
 test('ProfessionalHome ordena recientes por lastCheckInAt, muestra sin check-in hoy (solo activos) y maneja fallo de adherencia sin ceros falsos', async () => {
+  // attention() flags sessions older than 7 days by the real clock.
+  const daysAgo = (n) =>
+    new Date(Date.now() - n * 86400000).toLocaleDateString('en-CA');
   let failSummary = true;
   handler = (url) => {
     if (url === '/api/training/clients') {
@@ -379,7 +382,7 @@ test('ProfessionalHome ordena recientes por lastCheckInAt, muestra sin check-in 
             status: 'active',
             activeRoutine: 'Fuerza',
             hasDraft: false,
-            lastSession: '2026-11-19',
+            lastSession: daysAgo(2),
             sessionsLast7: 2,
             lastCheckIn: '2026-11-19',
             lastCheckInAt: '2026-11-19T10:00:00.000Z',
@@ -392,7 +395,7 @@ test('ProfessionalHome ordena recientes por lastCheckInAt, muestra sin check-in 
             status: 'active',
             activeRoutine: 'Fuerza',
             hasDraft: false,
-            lastSession: '2026-11-20',
+            lastSession: daysAgo(1),
             sessionsLast7: 1,
             lastCheckIn: '2026-11-20',
             lastCheckInAt: '2026-11-20T12:00:00.000Z',

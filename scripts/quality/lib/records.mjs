@@ -19,6 +19,7 @@ export const SUITE_DIRS = {
   web: 'apps/web',
   mobile: 'apps/mobile',
   load: '.',
+  e2e: 'apps/web',
 };
 
 export const SUITE_DEFAULT_TYPE = {
@@ -27,6 +28,7 @@ export const SUITE_DEFAULT_TYPE = {
   web: 'funcional',
   mobile: 'funcional',
   load: 'rendimiento',
+  e2e: 'e2e',
 };
 
 export function loadCatalog(file = DEFAULT_CATALOG) {

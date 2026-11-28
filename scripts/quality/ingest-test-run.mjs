@@ -24,7 +24,7 @@ export function buildCiBatches(summary, records, triggerSource) {
       checkKey: `${record.suite}:${record.testId}`.slice(0, 100),
       checkName: String(record.fullName ?? record.name ?? 'Prueba automatizada').slice(0, 150),
       checkKind: record.suite === 'load' ? 'load_scenario' : 'automated_test',
-      service: record.suite === 'web' ? 'web' : record.suite === 'mobile' ? 'mobile' : 'api',
+      service: record.suite === 'web' || record.suite === 'e2e' ? 'web' : record.suite === 'mobile' ? 'mobile' : 'api',
       module: String(record.module ?? record.suite).slice(0, 60),
       environment,
       target: typeof record.file === 'string' && /^[\w/.-]{1,300}$/.test(record.file) ? record.file : null,

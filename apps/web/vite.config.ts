@@ -9,7 +9,13 @@ export default defineConfig({
   server: {
     port: 5000,
     host: '127.0.0.1',
-    proxy: { '/api': { target: 'http://127.0.0.1:3000', changeOrigin: false } },
+    // La suite e2e levanta la API en un puerto libre.
+    proxy: {
+      '/api': {
+        target: process.env.VITE_API_PROXY_TARGET ?? 'http://127.0.0.1:3000',
+        changeOrigin: false,
+      },
+    },
   },
   plugins: [
     tailwindcss(),

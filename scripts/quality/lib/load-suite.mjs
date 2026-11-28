@@ -18,7 +18,7 @@ const SOURCE_FILE = 'scripts/quality/load-test.mjs';
 const READY_TIMEOUT_MS = 65000;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function startServer({ apiDir, tsxCli, env, logFile }) {
+export function startServer({ apiDir, tsxCli, env, logFile }) {
   fs.mkdirSync(path.dirname(logFile), { recursive: true });
   const log = fs.createWriteStream(logFile, { flags: 'a' });
   const child = spawn(process.execPath, [tsxCli, 'src/server.ts'], {
@@ -35,7 +35,7 @@ function startServer({ apiDir, tsxCli, env, logFile }) {
   return child;
 }
 
-async function waitReady(base, timeoutMs, child) {
+export async function waitReady(base, timeoutMs, child) {
   const started = performance.now();
   while (performance.now() - started < timeoutMs) {
     if (child.exitCode !== null) return null;
