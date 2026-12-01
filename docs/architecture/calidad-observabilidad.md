@@ -613,22 +613,27 @@ acceso a nada más. No hay secretos en los *workflows*.
   automática de ese flujo a JSONL para `sli-report.mjs`.
 - **E2E visual completo con navegador (Playwright).** La suite `e2e`
   (`apps/web/e2e/web-journeys.test.mjs`, `playwright-core` con el Edge o Chrome
-  instalado) recorre el sitio público (`/` y `/privacidad`), la redirección sin
-  sesión, el rechazo de un usuario inexistente y, en ejecución local
-  (`E2E_FULL_FLOW=1`), ejecuta automáticamente sin intervención manual el ciclo
-  completo del profesional (login → cartera → alta y edición de cliente →
-  evaluación física → activación de rutina → asistente y activación de plan
-  nutricional → seguimiento → rutinas → alimentos → suscripción → perfil →
-  cierre de sesión) seguido del inicio de sesión como administrador en
-  **Observabilidad → Explorador de logs** para comprobar los logs
-  personalizados (`@usuario`, hora local `America/Mexico_City`, acción en
-  español y formato `[CouchOneFit]`). Va fuera de la lista por defecto y del
-  CI (`--suites e2e`, o `npm --prefix apps/web run test:e2e:visual` para verlo
-  en vivo). En local crea cuentas `qa.e2e.*` y `qa.admin.*` en la BD de pruebas
-  y levanta API y Web en puertos libres. Con `E2E_WEB_URL`, más
+  instalado) recorre el sitio público (`/`, `/privacidad` y error 404), la
+  redirección sin sesión, el rechazo de un usuario inexistente y, en ejecución
+  local (`E2E_FULL_FLOW=1`), ejecuta automáticamente sin intervención manual
+  `/registro` con contratación inicial simulada, el ciclo completo del
+  profesional (cartera, búsqueda, invitación móvil y cambio de estado → alta y
+  edición de expediente → evaluaciones por perímetros y pliegues JP3 con
+  evolución e historial → plantilla y activación de rutina → biblioteca de
+  alimentos, recetas y archivo → asistente y activación de plan nutricional →
+  seguimiento y visibilidad → upgrade, renovación y downgrade de suscripción →
+  pendientes offline, recuperación y tema de perfil → cierre de sesión), el
+  panel administrativo completo (inicio, directorio de profesionales, soporte
+  solo lectura, alta/edición de planes, cuenta admin, recuperación asistida y
+  las 9 pestañas de **Observabilidad** incluyendo pruebas manuales y
+  **Explorador de logs** para comprobar los logs personalizados con `@usuario`,
+  hora local `America/Mexico_City`, acción en español y formato `[CouchOneFit]`)
+  y el canje real de recuperación en `/recuperar`. Va fuera de la lista por
+  defecto y del CI (`--suites e2e`, o `npm --prefix apps/web run test:e2e:visual`
+  para verlo en vivo). En local crea cuentas `qa.e2e.*` y `qa.admin.*` en la BD
+  de pruebas y levanta API y Web en puertos libres. Con `E2E_WEB_URL`, más
   `E2E_PRO_IDENTIFIER` y `E2E_PRO_PASSWORD`, prueba esa Web solo leyendo.
-  `E2E_HEADED=1` muestra el navegador. Corrida `20261126T210328Z-c4b923`
-  (T): 8/8, con capturas por paso. El modo remoto no se ha ejecutado.
+  `E2E_HEADED=1` muestra el navegador. El modo remoto no se ha ejecutado.
 - **E2E en dispositivo.** Las pruebas `integration_test` de Flutter
   (`account_lifecycle_test`, `client_login_profile_test`) necesitan un
   dispositivo o emulador y API con *fixtures*: no se integraron en el runner ni
