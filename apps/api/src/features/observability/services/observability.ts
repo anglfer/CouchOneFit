@@ -450,6 +450,10 @@ export async function exportLogs(
     'outcome',
     'errorCode',
     'errorMessage',
+    'actor',
+    'actorRole',
+    'actionLabel',
+    'customLog',
   ]
   const rows = [
     header.map((h) => csvCell(h)).join(','),
@@ -472,6 +476,10 @@ export async function exportLogs(
         item.outcome,
         item.errorCode,
         item.errorMessage,
+        item.metadata?.actor ?? null,
+        item.metadata?.actorRole ?? null,
+        item.metadata?.actionLabel ?? null,
+        item.metadata?.customLog ?? null,
       ]
         .map((v) => csvCell(v))
         .join(','),

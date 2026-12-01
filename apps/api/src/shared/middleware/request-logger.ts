@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { Request, RequestHandler, Response } from 'express';
+import {
+  describeHttpAction,
+  formatCustomLog,
+  formatMexicoTimestamp,
+  type LogActor,
+} from '../utils/activity-log.js';
 import { writeLog } from '../utils/logger.js';
 import type { LogLevel } from '../utils/logger.js';
 
@@ -61,12 +67,28 @@ export function requestLogFields(req: Request, res: Response) {
   const pathname = req.originalUrl.split(/[?#]/, 1)[0];
   const route = routePath(req, pathname);
   const path = route ?? (pathname.toLowerCase().startsWith('/api/') ? '/api/:unmatched' : '/:unmatched');
+  const actor =
+    (res.locals.actor as LogActor | undefined) ??
+    (req.identity
+      ? {
+          id: req.identity.id,
+          username: req.identity.username,
+          role: req.identity.role,
+        }
+      : undefined);
   return {
     requestId: res.locals.requestId,
     module: resolveModuleFromPath(route ?? pathname.toLowerCase()),
     method: req.method,
     path,
     operation: `${req.method} ${path}`,
+    ...(actor
+      ? {
+          actor: actor.username,
+          actorRole: actor.role,
+          accountId: actor.id,
+        }
+      : {}),
     ...(res.locals.synthetic === true ? { synthetic: true } : {}),
   };
 }
@@ -93,11 +115,29 @@ export function requestLogger(isSynthetic: (req: Request) => boolean): RequestHa
       let level: LogLevel =
         status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info';
       if (slow && level === 'info') level = 'warn';
+      const fields = requestLogFields(req, res);
+      const localTime = formatMexicoTimestamp();
+      const actionLabel = describeHttpAction(req.method, fields.path, status);
+      const actor =
+        fields.actor && fields.actorRole
+          ? { username: fields.actor, role: fields.actorRole }
+          : undefined;
       writeLog(level, 'http.request', {
-        ...requestLogFields(req, res),
+        ...fields,
         status,
         durationMs,
         uptimeS: Math.floor(process.uptime()),
+        localTime,
+        actionLabel,
+        customLog: formatCustomLog({
+          localTime,
+          actor,
+          synthetic: res.locals.synthetic === true,
+          actionLabel,
+          operation: fields.operation,
+          status,
+          durationMs,
+        }),
         outcome:
           status >= 500
             ? 'server_error'

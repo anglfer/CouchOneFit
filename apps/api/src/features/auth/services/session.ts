@@ -1,5 +1,6 @@
 import { argon2id, hash, verify } from 'argon2'
 import type { Pool } from 'pg'
+import type { LogActor } from '../../../shared/utils/activity-log.js'
 import {
   currentSession,
   findLoginAccount,
@@ -106,19 +107,24 @@ export async function logoutAccount(
   refresh: string | undefined,
   access: string | undefined,
   now?: Date,
-) {
+): Promise<LogActor | null> {
   let revokedByRefresh = false
+  let actor: LogActor | null = null
   if (refresh && /^[\w-]{43}$/.test(refresh)) {
-    revokedByRefresh = await revokeRefreshSession(pool, tokenHash(refresh), now)
+    const result = await revokeRefreshSession(pool, tokenHash(refresh), now)
+    revokedByRefresh = result.revoked
+    actor = result.actor
   }
   if (access) {
     try {
       const { id, sid } = await verifyAccess(access, { now })
-      await revokeSession(pool, sid, id, now)
+      const accessActor = await revokeSession(pool, sid, id, now, actor === null)
+      actor ??= accessActor
     } catch (error) {
       if (!revokedByRefresh) throw error
     }
   }
+  return actor
 }
 
 export async function setAccountStatus(

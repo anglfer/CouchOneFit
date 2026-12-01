@@ -61,6 +61,8 @@ export function readLogs(params: {
   severity?: string;
   outcome?: string;
   correlationId?: string;
+  actor?: string;
+  excludeSynthetic?: string;
   search?: string;
   page?: number;
   pageSize?: number;

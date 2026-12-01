@@ -246,6 +246,12 @@ export function validateLogsQuery(
       typeof query.correlationId === 'string' && query.correlationId.trim()
         ? query.correlationId.trim().slice(0, 128)
         : undefined,
+    actor:
+      typeof query.actor === 'string' && query.actor.trim()
+        ? query.actor.trim().replace(/^@+/, '').slice(0, 60) || undefined
+        : undefined,
+    excludeSynthetic:
+      query.excludeSynthetic === 'true' || query.excludeSynthetic === '1',
     search:
       typeof query.search === 'string' && query.search.trim()
         ? query.search.trim().slice(0, 120)

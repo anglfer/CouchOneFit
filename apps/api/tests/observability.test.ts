@@ -60,6 +60,12 @@ describe('observability', () => {
     assert.equal(line.path, '/api/health')
     assert.equal(line.outcome, 'success')
     assert.equal(typeof line.durationMs, 'number')
+    assert.equal(line.actionLabel, 'Verificó disponibilidad del servicio')
+    assert.match(String(line.localTime), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
+    assert.match(
+      String(line.customLog),
+      /^\[CouchOneFit\] \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \| Usuario: Anónimo \| Acción: Verificó disponibilidad del servicio \| GET \/api\/health -> 200/
+    )
   })
 
   it('propagates a valid request id and replaces an invalid one', async () => {
@@ -173,6 +179,11 @@ describe('observability', () => {
     const raw = fs.readFileSync(file(), 'utf8')
     assert.ok(!raw.includes('Secreta-123!'))
     assert.ok(!raw.includes('persona@example.com'))
+    const authHttp = lines().find(
+      (l) => l.event === 'http.request' && l.requestId === id
+    )
+    assert.equal(authHttp?.actionLabel, 'Intento fallido de inicio de sesión web')
+    assert.match(String(authHttp?.customLog), /Intento fallido de inicio de sesión web/)
   })
 
   it('logs malformed JSON as body_error', async () => {

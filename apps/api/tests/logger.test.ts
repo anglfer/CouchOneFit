@@ -5,6 +5,11 @@ import path from 'node:path'
 import { after, beforeEach, describe, it } from 'node:test'
 import type { Pool } from 'pg'
 import { DatabaseLogSink } from '../src/features/observability/services/log-sink.js'
+import {
+  describeHttpAction,
+  formatCustomLog,
+  formatMexicoTimestamp,
+} from '../src/shared/utils/activity-log.js'
 import { configureLogger, logger } from '../src/shared/utils/logger.js'
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cof-logger-'))
@@ -143,5 +148,50 @@ describe('logger', () => {
     } finally {
       await sink.close()
     }
+  })
+
+  it('formats personalized activity logs with Mexico City time, actor, and Spanish action', () => {
+    const localTime = formatMexicoTimestamp(new Date('2026-12-01T15:30:45Z'))
+    assert.equal(localTime, '2026-12-01 09:30:45')
+    assert.equal(
+      describeHttpAction('POST', '/api/auth/login', 200),
+      'Inició sesión en la Web'
+    )
+    assert.equal(
+      describeHttpAction('POST', '/api/auth/login', 401),
+      'Intento fallido de inicio de sesión web'
+    )
+    assert.equal(
+      describeHttpAction('POST', '/api/clients'),
+      'Registró un nuevo cliente'
+    )
+    assert.equal(
+      describeHttpAction(
+        'POST',
+        '/api/clients/:id/nutrition-plans/:id/versions/:id/activate'
+      ),
+      'Activó un plan alimenticio para el cliente'
+    )
+    assert.equal(
+      formatCustomLog({
+        localTime,
+        actor: { username: 'coach.ana', role: 'professional' },
+        actionLabel: 'Registró un nuevo cliente',
+        operation: 'POST /api/clients',
+        status: 201,
+        durationMs: 14.2,
+      }),
+      '[CouchOneFit] 2026-12-01 09:30:45 | Usuario: @coach.ana (Profesional) | Acción: Registró un nuevo cliente | POST /api/clients -> 201 (14.2 ms)'
+    )
+    assert.equal(
+      formatCustomLog({
+        localTime,
+        synthetic: true,
+        actionLabel: 'Verificó disponibilidad del servicio',
+        operation: 'GET /api/ready',
+        status: 200,
+      }),
+      '[CouchOneFit] 2026-12-01 09:30:45 | Usuario: Monitor sintético | Acción: Verificó disponibilidad del servicio | GET /api/ready -> 200'
+    )
   })
 })

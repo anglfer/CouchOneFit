@@ -161,6 +161,7 @@ export async function queryLogsPage(
     severity?: string
     outcome?: string
     correlationId?: string
+    actor?: string
     search?: string
     page: number
     pageSize: number
@@ -183,6 +184,7 @@ export async function queryLogsPage(
     const pSeverity = push(filters.severity ?? null)
     const pOutcome = push(filters.outcome ?? null)
     const pCorr = push(filters.correlationId ?? null)
+    const pActor = push(filters.actor ?? null)
     const pSearch = push(filters.search ?? null)
     const pCategory = push(filters.category)
     const pId = push(filters.id ?? null)
@@ -278,8 +280,15 @@ export async function queryLogsPage(
           NULL::text AS "errorCode",
           NULL::text AS "errorMessage",
           NULL::text AS "systemVersion",
-          jsonb_build_object('action', a.action, 'entityType', a.entity_type) AS metadata
+          jsonb_build_object(
+            'action', a.action,
+            'entityType', a.entity_type,
+            'actor', actor_user.username,
+            'actorRole', CASE WHEN actor_user.username IS NOT NULL THEN 'admin' ELSE NULL END,
+            'actionLabel', a.summary
+          ) AS metadata
         FROM private.observability_audit_log a
+        LEFT JOIN private.users actor_user ON actor_user.id = a.admin_id
         WHERE ${pCategory} IN ('all', 'audit')
           AND (${pId}::uuid IS NULL OR a.id = ${pId}::uuid)
 
@@ -321,6 +330,7 @@ export async function queryLogsPage(
           AND (${pSeverity}::text IS NULL OR u.severity = ${pSeverity})
           AND (${pOutcome}::text IS NULL OR u.outcome = ${pOutcome})
           AND (${pCorr}::text IS NULL OR u."correlationId" = ${pCorr})
+          AND (${pActor}::text IS NULL OR COALESCE(u.metadata->>'actor', '') ILIKE ('%' || ${pActor} || '%'))
           AND (${pOperation}::text IS NULL OR u.operation ILIKE ('%' || ${pOperation} || '%'))
           AND (
             ${pSearch}::text IS NULL
@@ -329,6 +339,9 @@ export async function queryLogsPage(
             OR COALESCE(u."errorMessage", '') ILIKE ('%' || ${pSearch} || '%')
             OR COALESCE(u."errorCode", '') ILIKE ('%' || ${pSearch} || '%')
             OR u."correlationId" ILIKE ('%' || ${pSearch} || '%')
+            OR COALESCE(u.metadata->>'actor', '') ILIKE ('%' || ${pSearch} || '%')
+            OR COALESCE(u.metadata->>'actionLabel', '') ILIKE ('%' || ${pSearch} || '%')
+            OR COALESCE(u.metadata->>'customLog', '') ILIKE ('%' || ${pSearch} || '%')
           )
       )
       SELECT (SELECT count(*)::int FROM filtered) AS total,

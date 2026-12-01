@@ -20,6 +20,10 @@ import { nutritionRoutes } from './features/nutrition/routes/nutrition.js';
 import { followUpRoutes } from './features/follow-up/routes/follow-up.js';
 import { errorFields, isDatabaseUnavailable } from './shared/errors/database.js';
 import { requestLogFields, requestLogger } from './shared/middleware/request-logger.js';
+import {
+  formatCustomLog,
+  formatMexicoTimestamp,
+} from './shared/utils/activity-log.js';
 import { logger, registerLogSink } from './shared/utils/logger.js';
 import { DatabaseLogSink } from './features/observability/services/log-sink.js';
 import { publicObservabilityRoutes } from './features/observability/routes/public-observability.js';
@@ -138,10 +142,28 @@ export function createApp(database: Pool, options?: AppOptions): Express {
       res.set('Cache-Control', 'no-store');
       if (error instanceof AuthError) {
         if (error.status === 401 || error.status === 403) {
+          const fields = requestLogFields(req, res);
+          const localTime = formatMexicoTimestamp();
+          const actionLabel =
+            'Acceso denegado (credenciales, sesión o permisos inválidos)';
+          const actor =
+            fields.actor && fields.actorRole
+              ? { username: fields.actor, role: fields.actorRole }
+              : undefined;
           logger.warn('auth.denied', {
-            ...requestLogFields(req, res),
+            ...fields,
             status: error.status,
             errorCode: error.code,
+            localTime,
+            actionLabel,
+            customLog: formatCustomLog({
+              localTime,
+              actor,
+              synthetic: res.locals.synthetic === true,
+              actionLabel,
+              operation: fields.operation,
+              status: error.status,
+            }),
           });
         }
         res

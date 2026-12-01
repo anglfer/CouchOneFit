@@ -199,6 +199,13 @@ test('persistent logging, correlation, CSV/JSON export, dynamic SLI/SLO/SLA, ing
     .expect(200)
   assert.equal(plansRes.headers['x-request-id'], corrId)
 
+  const meSubsCorrId = randomUUID()
+  await request(app)
+    .get('/api/admin/professionals')
+    .set('Cookie', adminAccess)
+    .set('X-Request-Id', meSubsCorrId)
+    .expect(200)
+
   const ceRes = await postWithSession(
     app,
     'post',
@@ -227,6 +234,38 @@ test('persistent logging, correlation, CSV/JSON export, dynamic SLI/SLO/SLA, ing
   const firstLog = logsRes.body.items[0]
   assert.equal(firstLog.correlationId, corrId)
   assert.equal(firstLog.module, 'plans')
+  assert.equal(firstLog.metadata.actionLabel, 'Consultó catálogo de planes SaaS')
+  assert.match(String(firstLog.metadata.customLog), /Consultó catálogo de planes SaaS/)
+
+  const actorLogsRes = await request(app)
+    .get(
+      `/api/admin/observability/logs?environment=production&actor=${encodeURIComponent(`obs.admin.${run}`)}&excludeSynthetic=true&search=${encodeURIComponent('Consultó directorio de profesionales')}`,
+    )
+    .set('Cookie', adminAccess)
+    .expect(200)
+  assert.ok(
+    actorLogsRes.body.items.some(
+      (item: { correlationId: string; metadata: Record<string, unknown> }) =>
+        item.correlationId === meSubsCorrId &&
+        item.metadata.actor === `obs.admin.${run}` &&
+        item.metadata.actorRole === 'admin' &&
+        item.metadata.actionLabel === 'Consultó directorio de profesionales',
+    ),
+  )
+
+  const loginLogsRes = await request(app)
+    .get(
+      `/api/admin/observability/logs?environment=production&actor=${encodeURIComponent(`obs.admin.${run}`)}&search=${encodeURIComponent('Inició sesión en la Web')}`,
+    )
+    .set('Cookie', adminAccess)
+    .expect(200)
+  assert.ok(
+    loginLogsRes.body.items.some(
+      (item: { eventType: string; metadata: Record<string, unknown> }) =>
+        item.eventType === 'auth.login_succeeded' &&
+        item.metadata.actor === `obs.admin.${run}`,
+    ),
+  )
 
   const detailRes = await request(app)
     .get(`/api/admin/observability/logs/${firstLog.id}`)
@@ -241,6 +280,7 @@ test('persistent logging, correlation, CSV/JSON export, dynamic SLI/SLO/SLA, ing
     .expect(200)
   assert.match(csvRes.headers['content-type'], /text\/csv/)
   assert.match(csvRes.text, /correlationId/)
+  assert.match(csvRes.text, /"actor","actorRole","actionLabel","customLog"/)
 
   // 2. Dynamic SLI & SLO (including training < 1000 ms threshold example) + versioning
   const sliCreate = await postWithSession(

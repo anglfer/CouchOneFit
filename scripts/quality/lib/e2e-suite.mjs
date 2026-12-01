@@ -14,6 +14,8 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function prepareFixture({ apiDir, tsxCli, databaseUrl }) {
   const username = `qa.e2e.${crypto.randomBytes(4).toString('hex')}`;
   const password = crypto.randomBytes(24).toString('base64url');
+  const adminUsername = `qa.admin.${crypto.randomBytes(4).toString('hex')}`;
+  const adminPassword = crypto.randomBytes(24).toString('base64url');
   const result = spawnSync(
     process.execPath,
     [tsxCli, 'scripts/prepare-access-e2e.ts'],
@@ -28,6 +30,8 @@ function prepareFixture({ apiDir, tsxCli, databaseUrl }) {
         DATABASE_URL: databaseUrl,
         QA_PROFESSIONAL_USERNAME: username,
         QA_PROFESSIONAL_PASSWORD: password,
+        QA_ADMIN_USERNAME: adminUsername,
+        QA_ADMIN_PASSWORD: adminPassword,
       },
     }
   );
@@ -36,7 +40,7 @@ function prepareFixture({ apiDir, tsxCli, databaseUrl }) {
       `No se pudo preparar la cuenta QA del e2e: ${(result.stderr || '').trim().split(/\r?\n/)[0] || `código ${result.status}`}`
     );
   }
-  return { username, password };
+  return { username, password, adminUsername, adminPassword };
 }
 
 function startWeb({ webDir, port, apiPort, logFile }) {
@@ -166,6 +170,7 @@ export async function runE2eSuite({
         // Secreto efímero: no se escribe en disco ni en logs.
         AUTH_JWT_SECRET: crypto.randomBytes(48).toString('base64'),
         NODE_ENV: 'test',
+        OBSERVABILITY_ENV: 'local',
         LOG_DIR: path.join(runDir, 'api-logs', 'e2e'),
         LOG_LEVEL: 'info',
         CORS_ORIGIN: webBase,
@@ -201,6 +206,10 @@ export async function runE2eSuite({
         E2E_WEB_URL: webBase,
         E2E_PRO_IDENTIFIER: fixture.username,
         E2E_PRO_PASSWORD: fixture.password,
+        E2E_ADMIN_IDENTIFIER: fixture.adminUsername,
+        E2E_ADMIN_PASSWORD: fixture.adminPassword,
+        E2E_FULL_FLOW: '1',
+        E2E_OBSERVABILITY_ENV: 'local',
       }
     );
   } finally {

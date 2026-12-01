@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "test": "node --test tests/*.test.mjs",
     "test:e2e": "node --test --test-concurrency=1 e2e/*.test.mjs",
+    "test:e2e:visual": "node ../../scripts/quality/run-e2e-visual.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "preview": "vite preview"

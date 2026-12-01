@@ -212,6 +212,40 @@ before(async () => {
     if (u.includes('/api/admin/observability/dashboard')) {
       return jsonResponse(sampleDashboard);
     }
+    if (u.includes('/api/admin/observability/logs/log-1')) {
+      return jsonResponse({
+        item: {
+          id: 'log-1',
+          category: 'operational',
+          correlationId: 'corr-1',
+          occurredAt: '2026-11-25T11:55:00Z',
+          environment: 'production',
+          service: 'api',
+          module: 'plans',
+          source: 'operational',
+          eventType: 'http.request',
+          severity: 'info',
+          operation: 'GET /api/plans',
+          normalizedPath: '/api/plans',
+          httpMethod: 'GET',
+          statusCode: 200,
+          durationMs: 44.2,
+          outcome: 'success',
+          errorCode: null,
+          errorMessage: null,
+          systemVersion: '1.0.0',
+          metadata: {
+            actor: 'pro.qa',
+            actorRole: 'professional',
+            localTime: '2026-11-25 05:55:00',
+            actionLabel: 'Consultó catálogo de planes SaaS',
+            customLog:
+              '[CouchOneFit] 2026-11-25 05:55:00 | Usuario: @pro.qa (Profesional) | Acción: Consultó catálogo de planes SaaS | GET /api/plans -> 200 (44.2 ms)',
+          },
+        },
+        related: [],
+      });
+    }
     if (u.includes('/api/admin/observability/logs')) {
       return jsonResponse({
         total: 1,
@@ -238,7 +272,14 @@ before(async () => {
             errorCode: null,
             errorMessage: null,
             systemVersion: '1.0.0',
-            metadata: {},
+            metadata: {
+              actor: 'pro.qa',
+              actorRole: 'professional',
+              localTime: '2026-11-25 05:55:00',
+              actionLabel: 'Consultó catálogo de planes SaaS',
+              customLog:
+                '[CouchOneFit] 2026-11-25 05:55:00 | Usuario: @pro.qa (Profesional) | Acción: Consultó catálogo de planes SaaS | GET /api/plans -> 200 (44.2 ms)',
+            },
           },
         ],
       });
@@ -409,6 +450,15 @@ test('AdminPage renders Observabilidad y niveles de servicio and switches across
 
   await clickTab(container, 'Explorador de logs');
   assert.match(container.textContent, /GET \/api\/plans/);
+  assert.match(container.textContent, /@pro\.qa/);
+  assert.match(container.textContent, /Consultó catálogo de planes SaaS/);
+  assert.ok(container.querySelector('input[placeholder="@usuario"]'));
+  assert.match(container.textContent, /Ocultar monitor sintético/);
+  assert.ok(buttonWithText(container, 'Actualizar'));
+  await act(async () => buttonWithText(container, 'Inspeccionar').click());
+  await settle();
+  assert.match(container.textContent, /Log personalizado/);
+  assert.match(container.textContent, /\[CouchOneFit\]/);
 
   await clickTab(container, 'SLI');
   assert.match(container.textContent, /Disponibilidad sintética global/);

@@ -1,4 +1,5 @@
 import type { Pool } from 'pg'
+import type { LogActor } from '../../../shared/utils/activity-log.js'
 import { AuthError, invalidLogin, invalidSession } from '../types/errors.js'
 import type { SignAccessOptions } from '../services/tokens.js'
 import { readAsSubject, context } from './lifecycle.js'
@@ -208,7 +209,8 @@ export async function revokeSession(
   sid: string,
   id: string,
   now?: Date,
-): Promise<void> {
+  includeActor = false,
+): Promise<LogActor | null> {
   await pool.query(
     `WITH revoked AS (
        UPDATE private.sessions s
@@ -230,14 +232,24 @@ export async function revokeSession(
         AND used_at IS NULL`,
     [sid, id, now ?? null],
   )
+  if (!includeActor) return null
+  const {
+    rows: [actor],
+  } = await pool.query<LogActor>(
+    'SELECT id, username, role FROM private.users WHERE id=$1',
+    [id],
+  )
+  return actor ?? null
 }
 
 export async function revokeRefreshSession(
   pool: Pool,
   refreshHash: string,
   now?: Date,
-): Promise<boolean> {
-  const { rowCount } = await pool.query(
+): Promise<{ revoked: boolean; actor: LogActor | null }> {
+  const {
+    rows: [actor],
+  } = await pool.query<LogActor>(
     `WITH target AS (
        SELECT session_id FROM private.refresh_tokens WHERE token_hash=$1
      ),
@@ -245,7 +257,7 @@ export async function revokeRefreshSession(
        UPDATE private.sessions
           SET revoked_at=COALESCE(revoked_at,COALESCE($2::timestamptz,clock_timestamp()))
         WHERE id IN (SELECT session_id FROM target)
-       RETURNING id
+       RETURNING id, user_id
      ),
      consumed_tokens AS (
        UPDATE private.refresh_tokens
@@ -254,10 +266,12 @@ export async function revokeRefreshSession(
           AND (token_hash=$1 OR used_at IS NULL)
        RETURNING id
      )
-     SELECT id FROM revoked_session`,
+     SELECT u.id, u.username, u.role
+       FROM revoked_session s
+       JOIN private.users u ON u.id = s.user_id`,
     [refreshHash, now ?? null],
   )
-  return (rowCount ?? 0) > 0
+  return { revoked: Boolean(actor), actor: actor ?? null }
 }
 
 export async function revokeUserSessions(

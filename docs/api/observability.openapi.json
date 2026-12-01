@@ -131,6 +131,7 @@
     "/api/admin/observability/logs": {
       "get": {
         "summary": "Explorador paginado de logs operativos, errores, auditoría y pruebas",
+        "description": "Admite filtros por environment, category, severity, outcome, service, module, operation, correlationId, actor (usuario sin datos sensibles), excludeSynthetic (true/1), search (incluye actor, actionLabel y customLog), from, to, page y pageSize. Los registros incluyen en metadata los campos personalizados actor, actorRole, localTime, actionLabel y customLog.",
         "responses": { "200": { "description": "Página de logs" } }
       }
     },
@@ -144,6 +145,7 @@
     "/api/admin/observability/logs/export": {
       "get": {
         "summary": "Exportación CSV o JSON de registros filtrados",
+        "description": "Acepta los mismos filtros que /api/admin/observability/logs (incluidos actor y excludeSynthetic) y exporta en CSV/JSON incluyendo actor, actorRole, actionLabel y customLog.",
         "responses": { "200": { "description": "Archivo CSV o JSON" } }
       }
     },

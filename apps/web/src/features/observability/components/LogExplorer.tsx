@@ -21,8 +21,34 @@ const CATEGORY_LABELS: Record<LogRecordItem['category'], string> = {
   client_telemetry: 'Telemetría cliente',
 };
 
+const ROLE_LABELS: Record<string, string> = {
+  professional: 'Profesional',
+  client: 'Cliente',
+  admin: 'Administrador',
+};
+
 type LogSelection = { id: string; query: string };
 type LogDetail = { item: LogRecordItem; related: LogRecordItem[] };
+
+function readMetaString(
+  metadata: Record<string, unknown>,
+  key: string
+): string | null {
+  const value = metadata[key];
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+function readActorInfo(item: LogRecordItem): {
+  username: string | null;
+  roleLabel: string | null;
+  isSynthetic: boolean;
+} {
+  const isSynthetic = item.metadata.synthetic === true;
+  const username = readMetaString(item.metadata, 'actor');
+  const rawRole = readMetaString(item.metadata, 'actorRole');
+  const roleLabel = rawRole ? (ROLE_LABELS[rawRole] ?? rawRole) : null;
+  return { username, roleLabel, isSynthetic };
+}
 
 export function LogExplorer({
   environment,
@@ -36,10 +62,13 @@ export function LogExplorer({
   const [moduleFilter, setModuleFilter] = useState('');
   const [operation, setOperation] = useState('');
   const [correlationId, setCorrelationId] = useState('');
+  const [actor, setActor] = useState('');
+  const [excludeSynthetic, setExcludeSynthetic] = useState(false);
   const [search, setSearch] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [page, setPage] = useState(1);
+  const [refreshTick, setRefreshTick] = useState(0);
 
   const [items, setItems] = useState<LogRecordItem[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -62,10 +91,13 @@ export function LogExplorer({
     moduleFilter,
     operation,
     correlationId,
+    actor,
+    excludeSynthetic,
     search,
     from,
     to,
     page,
+    refreshTick,
   ]);
   const loading = loadedKey !== requestKey;
   const currentSelection = selection?.query === requestKey ? selection : null;
@@ -82,6 +114,8 @@ export function LogExplorer({
     module: moduleFilter || undefined,
     operation: operation || undefined,
     correlationId: correlationId || undefined,
+    actor: actor.trim() || undefined,
+    excludeSynthetic: excludeSynthetic ? 'true' : undefined,
     search: search || undefined,
     from: from ? new Date(from).toISOString() : undefined,
     to: to ? new Date(to).toISOString() : undefined,
@@ -100,6 +134,8 @@ export function LogExplorer({
       module: moduleFilter || undefined,
       operation: operation || undefined,
       correlationId: correlationId || undefined,
+      actor: actor.trim() || undefined,
+      excludeSynthetic: excludeSynthetic ? 'true' : undefined,
       search: search || undefined,
       from: from ? new Date(from).toISOString() : undefined,
       to: to ? new Date(to).toISOString() : undefined,
@@ -137,10 +173,13 @@ export function LogExplorer({
     moduleFilter,
     operation,
     correlationId,
+    actor,
+    excludeSynthetic,
     search,
     from,
     to,
     page,
+    refreshTick,
     requestKey,
   ]);
 
@@ -168,16 +207,35 @@ export function LogExplorer({
   }, [currentSelection]);
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const detailActor = detail ? readActorInfo(detail.item) : null;
+  const detailActionLabel = detail
+    ? readMetaString(detail.item.metadata, 'actionLabel')
+    : null;
+  const detailLocalTime = detail
+    ? readMetaString(detail.item.metadata, 'localTime')
+    : null;
+  const detailCustomLog = detail
+    ? readMetaString(detail.item.metadata, 'customLog')
+    : null;
 
   return (
     <div className="space-y-4">
       <Card
         title="Explorador de logs y eventos"
-        subtitle="Consulta registros operativos, errores, auditoría y resultados de pruebas sin exponer datos sensibles."
+        subtitle="Consulta quién realizó cada acción, a qué hora exacta y qué operación ocurrió sin exponer datos sensibles."
         icon="terminal"
         labelId="obs-logs-title"
         action={
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="ws-btn"
+              disabled={loading}
+              onClick={() => setRefreshTick((n) => n + 1)}
+            >
+              <Icon name="refresh" size={16} />
+              Actualizar
+            </button>
             <a
               className="ws-btn"
               href={exportLogsUrl(queryParams, 'csv')}
@@ -215,6 +273,18 @@ export function LogExplorer({
               <option value="test_result">Pruebas automatizadas</option>
               <option value="client_telemetry">Telemetría cliente</option>
             </select>
+          </label>
+          <label className="block text-sm">
+            Usuario
+            <input
+              className="ws-input mt-1 w-full min-h-10"
+              value={actor}
+              placeholder="@usuario"
+              onChange={(e) => {
+                setActor(e.target.value);
+                setPage(1);
+              }}
+            />
           </label>
           <label className="block text-sm">
             Severidad
@@ -306,7 +376,7 @@ export function LogExplorer({
             <input
               className="ws-input mt-1 w-full min-h-10"
               value={search}
-              placeholder="Error, ruta, evento..."
+              placeholder="Usuario, acción, error, ruta..."
               onChange={(e) => {
                 setSearch(e.target.value);
                 setPage(1);
@@ -337,6 +407,17 @@ export function LogExplorer({
               }}
             />
           </label>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm">
+            <input
+              type="checkbox"
+              checked={excludeSynthetic}
+              onChange={(e) => {
+                setExcludeSynthetic(e.target.checked);
+                setPage(1);
+              }}
+            />
+            Ocultar monitor sintético
+          </label>
         </div>
       </Card>
 
@@ -356,7 +437,7 @@ export function LogExplorer({
           Cargando detalle…
         </p>
       )}
-      {detail && (
+      {detail && detailActor && (
         <section
           className="ws-card space-y-3 border-(--ws-primary)"
           aria-label="Detalle del registro seleccionado"
@@ -393,15 +474,31 @@ export function LogExplorer({
 
           <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
             <div>
-              <dt className="text-xs text-(--ws-muted)">Fecha y hora</dt>
+              <dt className="text-xs text-(--ws-muted)">Usuario</dt>
               <dd className="font-medium">
-                {formatDateTime(detail.item.occurredAt)}
+                {detailActor.isSynthetic
+                  ? 'Monitor sintético'
+                  : detailActor.username
+                    ? `@${detailActor.username}${detailActor.roleLabel ? ` (${detailActor.roleLabel})` : ''}`
+                    : 'Anónimo'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-(--ws-muted)">Hora exacta</dt>
+              <dd className="font-medium">
+                {detailLocalTime ?? formatDateTime(detail.item.occurredAt)}
               </dd>
             </div>
             <div>
               <dt className="text-xs text-(--ws-muted)">Servicio / módulo</dt>
               <dd className="font-medium">
                 {detail.item.service} / {detail.item.module}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-(--ws-muted)">Acción</dt>
+              <dd className="font-medium">
+                {detailActionLabel ?? detail.item.operation}
               </dd>
             </div>
             <div>
@@ -413,7 +510,7 @@ export function LogExplorer({
                   : '—'}
               </dd>
             </div>
-            <div className="sm:col-span-2 lg:col-span-3">
+            <div>
               <dt className="text-xs text-(--ws-muted)">Operación y ruta</dt>
               <dd className="font-medium break-all">
                 {detail.item.operation}{' '}
@@ -433,6 +530,17 @@ export function LogExplorer({
             )}
           </dl>
 
+          {detailCustomLog && (
+            <div className="rounded-lg border border-(--ws-border-subtle) bg-(--ws-surface-2) p-3 text-xs">
+              <strong className="block text-(--ws-muted)">
+                Log personalizado
+              </strong>
+              <pre className="mt-1 whitespace-pre-wrap break-all font-mono">
+                {detailCustomLog}
+              </pre>
+            </div>
+          )}
+
           {Object.keys(detail.item.metadata).length > 0 && (
             <pre className="overflow-x-auto rounded-lg bg-(--ws-surface-2) p-3 text-xs">
               {JSON.stringify(detail.item.metadata, null, 2)}
@@ -444,21 +552,25 @@ export function LogExplorer({
               Eventos correlacionados ({detail.related.length})
             </h4>
             <ul className="m-0 list-none divide-y divide-(--ws-border-subtle) p-0 text-xs">
-              {detail.related.map((rel) => (
-                <li
-                  key={rel.id}
-                  className="flex flex-wrap items-center justify-between gap-2 py-1.5"
-                >
-                  <span>
-                    {formatDateTime(rel.occurredAt)} ·{' '}
-                    <strong>{rel.eventType}</strong> · {rel.operation}
-                  </span>
-                  <span>
-                    {rel.statusCode ?? rel.severity} ·{' '}
-                    {rel.durationMs !== null ? `${rel.durationMs} ms` : ''}
-                  </span>
-                </li>
-              ))}
+              {detail.related.map((rel) => {
+                const relAction = readMetaString(rel.metadata, 'actionLabel');
+                return (
+                  <li
+                    key={rel.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-1.5"
+                  >
+                    <span>
+                      {formatDateTime(rel.occurredAt)} ·{' '}
+                      <strong>{rel.eventType}</strong> ·{' '}
+                      {relAction ?? rel.operation}
+                    </span>
+                    <span>
+                      {rel.statusCode ?? rel.severity} ·{' '}
+                      {rel.durationMs !== null ? `${rel.durationMs} ms` : ''}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </section>
@@ -479,64 +591,107 @@ export function LogExplorer({
             <thead>
               <tr>
                 <th className="p-3">Fecha</th>
+                <th className="p-3">Usuario</th>
                 <th className="p-3">Categoría</th>
                 <th className="p-3">Severidad</th>
                 <th className="p-3">Servicio / Módulo</th>
-                <th className="p-3">Operación</th>
+                <th className="p-3">Actividad / Operación</th>
                 <th className="p-3">HTTP</th>
                 <th className="p-3">Duración</th>
                 <th className="p-3">Detalle</th>
               </tr>
             </thead>
             <tbody>
-              {items.map((item) => (
-                <tr
-                  key={item.id}
-                  className="border-t border-(--ws-border-subtle)"
-                >
-                  <td className="p-3 whitespace-nowrap">
-                    {formatDateTime(item.occurredAt)}
-                  </td>
-                  <td className="p-3">
-                    <Badge tone="info">{CATEGORY_LABELS[item.category]}</Badge>
-                  </td>
-                  <td className="p-3">
-                    <Badge
-                      tone={
-                        item.severity === 'error' ||
-                        item.severity === 'critical'
-                          ? 'bad'
-                          : item.severity === 'warn'
-                            ? 'warn'
-                            : 'neutral'
-                      }
-                    >
-                      {item.severity}
-                    </Badge>
-                  </td>
-                  <td className="p-3">
-                    {item.service} / {item.module}
-                  </td>
-                  <td className="max-w-xs truncate p-3 font-medium">
-                    {item.operation}
-                  </td>
-                  <td className="p-3 tabular-nums">{item.statusCode ?? '—'}</td>
-                  <td className="p-3 tabular-nums">
-                    {item.durationMs !== null ? `${item.durationMs} ms` : '—'}
-                  </td>
-                  <td className="p-3">
-                    <button
-                      type="button"
-                      className="ws-btn min-h-8 px-3 py-1 text-xs"
-                      onClick={() =>
-                        setSelection({ id: item.id, query: requestKey })
-                      }
-                    >
-                      Inspeccionar
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {items.map((item) => {
+                const actorInfo = readActorInfo(item);
+                const actionLabel = readMetaString(
+                  item.metadata,
+                  'actionLabel'
+                );
+                return (
+                  <tr
+                    key={item.id}
+                    className="border-t border-(--ws-border-subtle)"
+                  >
+                    <td className="p-3 whitespace-nowrap">
+                      {formatDateTime(item.occurredAt)}
+                    </td>
+                    <td className="p-3 whitespace-nowrap">
+                      {actorInfo.isSynthetic ? (
+                        <Badge tone="neutral">Monitor sintético</Badge>
+                      ) : actorInfo.username ? (
+                        <div>
+                          <span className="font-medium">
+                            @{actorInfo.username}
+                          </span>
+                          {actorInfo.roleLabel && (
+                            <span className="block text-[11px] text-(--ws-muted)">
+                              {actorInfo.roleLabel}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-(--ws-muted)">Anónimo</span>
+                      )}
+                    </td>
+                    <td className="p-3">
+                      <Badge tone="info">
+                        {CATEGORY_LABELS[item.category]}
+                      </Badge>
+                    </td>
+                    <td className="p-3">
+                      <Badge
+                        tone={
+                          item.severity === 'error' ||
+                          item.severity === 'critical'
+                            ? 'bad'
+                            : item.severity === 'warn'
+                              ? 'warn'
+                              : 'neutral'
+                        }
+                      >
+                        {item.severity}
+                      </Badge>
+                    </td>
+                    <td className="p-3">
+                      {item.service} / {item.module}
+                    </td>
+                    <td className="max-w-xs p-3">
+                      {actionLabel ? (
+                        <div>
+                          <span className="block font-medium">
+                            {actionLabel}
+                          </span>
+                          <span className="block truncate font-mono text-[11px] text-(--ws-muted)">
+                            {item.operation}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="block truncate font-medium">
+                          {item.operation}
+                        </span>
+                      )}
+                    </td>
+                    <td className="p-3 tabular-nums">
+                      {item.statusCode ?? '—'}
+                    </td>
+                    <td className="p-3 tabular-nums">
+                      {item.durationMs !== null ? `${item.durationMs} ms` : '—'}
+                    </td>
+                    <td className="p-3">
+                      <button
+                        type="button"
+                        className="ws-btn min-h-8 px-3 py-1 text-xs"
+                        onClick={() =>
+                          setSelection({ id: item.id, query: requestKey })
+                        }
+                      >
+                        Inspeccionar
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}

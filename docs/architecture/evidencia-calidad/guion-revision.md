@@ -42,12 +42,18 @@ node scripts/quality/test-all.mjs --suites quality,e2e
 | --- | --- | --- |
 | 0–2 | El sistema funciona y se usa | Abrir la Web, iniciar sesión y recorrer cartera y expediente |
 | 2–5 | Monitor automático en producción | Actions → *Synthetic availability*: corridas cada 30 min en verde. Abrir una y mostrar la tabla SLI del resumen. Lanzar una en vivo con `gh workflow run synthetic.yml` (≈ 40 s) |
-| 5–8 | Logs y niveles de servicio | Panel de administración → Observabilidad: explorador de logs filtrado por ruta, comprobaciones, incidentes y pestaña SLA v3.0 |
-| 8–11 | Prueba E2E con navegador visible | Comando de abajo: Edge se abre solo, inicia sesión, abre cartera y expediente y cierra sesión. Después, `summary.md`, un registro de `results.jsonl` y las capturas |
+| 5–8 | Logs y niveles de servicio | Panel de administración → Observabilidad → Explorador de logs: logs personalizados con usuario (`@usuario` y rol), hora local exacta (`America/Mexico_City`), acción en español, filtro por usuario, opción para ocultar el monitor sintético, botón Actualizar, detalle `[CouchOneFit] ...`, comprobaciones, incidentes y pestaña SLA v3.0 |
+| 8–11 | Prueba E2E con navegador visible | Comando de abajo (`npm --prefix apps/web run test:e2e:visual`): el navegador se abre solo y recorre sin intervención manual sitio público, privacidad, ruta protegida, rechazo de login, login profesional, alta y edición de cliente, evaluación física, activación de rutina y plan nutricional, seguimiento, rutinas, alimentos, suscripción, perfil, cierre de sesión y verificación en vivo de los logs personalizados en administración. Después, `summary.md`, `results.jsonl` y capturas PNG |
 | 11–13 | Cómo se registra una caída | Monitor contra puertos sin servidor (comando de abajo). Quedan comprobaciones fallidas y no ejecutadas, y el informe SLI marca la disponibilidad como «no cumple» |
 | 13–15 | Reporte impreso | Tablas 1 a 5: qué se prueba, qué se registra y cómo se calcula cada SLO |
 
-E2E con navegador visible (levanta API y Web locales y las apaga al terminar):
+E2E visual completo con navegador visible (multiplataforma; levanta API y Web locales y las apaga al terminar):
+
+```bash
+npm --prefix apps/web run test:e2e:visual
+```
+
+(Equivalente en PowerShell con el runner directo):
 
 ```powershell
 $env:E2E_HEADED='1'; node scripts/quality/test-all.mjs --suites e2e

@@ -19,7 +19,7 @@ export function requireSession(
   role?: SessionIdentity['role'],
   now?: () => Date,
 ) {
-  return async (req: Request, _res: Response, next: NextFunction) => {
+  return async (req: Request, res: Response, next: NextFunction) => {
     try {
       const bearer = bearerToken(req)
       const currentTime = now?.()
@@ -34,6 +34,11 @@ export function requireSession(
           'Tu cuenta no tiene acceso a esta área.',
         )
       req.identity = identity
+      res.locals.actor = {
+        id: identity.id,
+        username: identity.username,
+        role: identity.role,
+      }
       if (identity.role === 'professional') req.professional = identity
       if (identity.role === 'client') req.client = identity
       next()

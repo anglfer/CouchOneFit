@@ -611,13 +611,21 @@ acceso a nada más. No hay secretos en los *workflows*.
   «sin datos suficientes» hasta tener logs de tráfico real.
 - **Logs de producción.** Render guarda stdout, pero no hay exportación
   automática de ese flujo a JSONL para `sli-report.mjs`.
-- **E2E con navegador (desde el 26-nov-2026).** La suite `e2e`
+- **E2E visual completo con navegador (Playwright).** La suite `e2e`
   (`apps/web/e2e/web-journeys.test.mjs`, `playwright-core` con el Edge o Chrome
-  instalado) recorre el sitio público, la redirección sin sesión, el rechazo de
-  un usuario inexistente y el ciclo login → cartera → expediente → cierre de
-  sesión del profesional. Va fuera de la lista por defecto y del CI
-  (`--suites e2e`). En local crea una cuenta `qa.e2e.*` en la BD de pruebas y
-  levanta API y Web en puertos libres. Con `E2E_WEB_URL`, más
+  instalado) recorre el sitio público (`/` y `/privacidad`), la redirección sin
+  sesión, el rechazo de un usuario inexistente y, en ejecución local
+  (`E2E_FULL_FLOW=1`), ejecuta automáticamente sin intervención manual el ciclo
+  completo del profesional (login → cartera → alta y edición de cliente →
+  evaluación física → activación de rutina → asistente y activación de plan
+  nutricional → seguimiento → rutinas → alimentos → suscripción → perfil →
+  cierre de sesión) seguido del inicio de sesión como administrador en
+  **Observabilidad → Explorador de logs** para comprobar los logs
+  personalizados (`@usuario`, hora local `America/Mexico_City`, acción en
+  español y formato `[CouchOneFit]`). Va fuera de la lista por defecto y del
+  CI (`--suites e2e`, o `npm --prefix apps/web run test:e2e:visual` para verlo
+  en vivo). En local crea cuentas `qa.e2e.*` y `qa.admin.*` en la BD de pruebas
+  y levanta API y Web en puertos libres. Con `E2E_WEB_URL`, más
   `E2E_PRO_IDENTIFIER` y `E2E_PRO_PASSWORD`, prueba esa Web solo leyendo.
   `E2E_HEADED=1` muestra el navegador. Corrida `20261126T210328Z-c4b923`
   (T): 8/8, con capturas por paso. El modo remoto no se ha ejecutado.

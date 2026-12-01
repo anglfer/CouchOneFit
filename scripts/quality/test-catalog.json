@@ -283,10 +283,24 @@
     },
     "e2e": {
       "e2e/web-journeys.test.mjs": {
-        "module": "Recorridos de navegador (sitio público y panel profesional)",
+        "module": "Recorridos completos de navegador (sitio público, panel profesional y logs)",
         "type": "e2e",
-        "requirements": ["HU-002", "HU-015", "HU-016"],
-        "notes": "E2E con navegador real (Playwright + Edge/Chrome)"
+        "requirements": [
+          "HU-002",
+          "HU-005",
+          "HU-015",
+          "HU-016",
+          "HU-017",
+          "HU-021",
+          "HU-024",
+          "HU-025",
+          "HU-028",
+          "HU-039",
+          "HU-041",
+          "RS16",
+          "RS22"
+        ],
+        "notes": "E2E visual con navegador real (Playwright + Edge/Chrome)"
       }
     },
     "web": {
